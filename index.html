@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mandolin practice</title>
-<meta name="claude:search" content="A mandolin practice app for a phone: a microphone tuner for G D A E, scales on a mandolin fretboard with play-along, chord diagrams with chord-change drills, and a song player that slows audio files down at their original pitch and loops a section. Dark warm screen with one amber accent and a bottom tab bar.">
+<meta name="claude:search" content="A mandolin practice app for a phone: a guided daily session with check boxes, streaks, badges and unlockable outfits and sounds, a microphone tuner for G D A E, scales on a mandolin fretboard with play-along, chord diagrams with chord-change drills, and a song player that slows audio files down at their original pitch and loops a section. Dark warm screen with one amber accent and a bottom tab bar.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#15110e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,7 +16,56 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="session" hidden role="region" aria-label="Practice session">
+  <div class="g-in">
+    <div class="g-parts" id="g-parts" aria-hidden="true"></div>
+    <div class="row"><b id="g-name"></b><output id="g-left"></output><button id="g-pause">Pause</button><button id="g-next">Next</button><button id="g-end" aria-label="End session">✕</button></div>
+  </div>
+</div>
 <main>
+  <section id="today" aria-labelledby="n-date">
+    <h1 id="n-date">Today</h1>
+    <div class="segment" id="n-view" role="group" aria-label="View"><button data-v="now">Today</button><button data-v="week">Schedule</button><button data-v="rewards">Rewards</button></div>
+    <div id="v-now" class="stack">
+      <div class="hero"><div id="n-pick"></div><p><strong id="n-streak">0</strong><span id="n-streak-word"></span><span id="n-next" class="soon"></span></p></div>
+      <div class="week" id="n-week" role="group" aria-label="This week"></div>
+      <button class="primary" id="n-start"></button>
+      <p class="hint" id="n-note" role="status"></p>
+      <ol class="plan" id="n-plan"></ol>
+      <div class="row between"><span>Minutes</span><div class="segment short" id="n-length" role="group" aria-label="Session length"><button data-v="5">5</button><button data-v="10">10</button><button data-v="15">15</button><button data-v="20">20</button><button data-v="30">30</button></div></div>
+    </div>
+    <div id="v-week" class="stack" hidden>
+      <label class="field">Key this week <select id="w-key"></select></label>
+      <p class="hint">Each day also has tuning and a song. The key moves on every Monday.</p>
+      <ol class="schedule" id="w-days"></ol>
+    </div>
+    <div id="v-rewards" class="stack" hidden>
+      <div class="hero"><div id="r-pick"></div><p><strong class="name">Pick</strong><span id="r-total"></span><span>Unlocks count every day you practice, so a missed day never takes one away.</span></p></div>
+      <h2>Outfits</h2><div class="tiles" id="r-wear"></div>
+      <h2>Sounds</h2><p class="hint">These change the app’s own notes in scales and chords. Tuning notes stay plain.</p><div class="tiles" id="r-sounds"></div>
+      <h2>Badges</h2><ul class="badges" id="r-badges"></ul>
+      <div class="row between"><h2 id="m-name"></h2><span class="stepper"><button id="m-prev" aria-label="Earlier month">‹</button><button id="m-next" aria-label="Later month">›</button></span></div>
+      <div class="month" id="m-days"></div>
+      <p class="hint">Every 7 days in a row earns a rest day, up to 2. One is used by itself if you miss a day, and your streak carries on.</p>
+      <details><summary>Back up your progress</summary><div class="stack">
+        <p class="hint">Your record lives only on this phone. Copy it as text to keep it safe or move it.</p>
+        <textarea id="b-text" rows="3" aria-label="Backup text" placeholder="Paste a backup here to restore it" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+        <div class="loopset two"><button id="b-copy">Copy backup</button><button id="b-restore">Restore</button></div>
+        <p class="hint" id="b-note" role="status"></p></div></details>
+    </div>
+  </section>
+
+  <section id="technique" aria-labelledby="h-technique" hidden>
+    <button class="link" id="x-back">Today</button>
+    <h1 id="h-technique"></h1>
+    <label class="field">Exercise <select id="x-pick"></select></label>
+    <div class="strokes" id="x-strokes" aria-hidden="true"></div>
+    <button class="primary" id="x-play">Start the beat</button>
+    <div class="row between"><label for="x-bpm">Tempo</label><output id="x-bpm-out"></output></div>
+    <input type="range" id="x-bpm" min="40" max="160" step="2">
+    <ol class="steps" id="x-steps"></ol>
+  </section>
+
   <section id="tune" aria-labelledby="h-tune">
     <h1 id="h-tune">Tune</h1>
     <div class="tuner" id="tuner">
@@ -25,7 +74,7 @@
       <p class="cents" id="t-cents" role="status">Pluck one string at a time</p>
     </div>
     <div class="strings" id="strings" role="group" aria-label="Strings"></div>
-    <p class="hint" id="t-hint">Tap a string to hear it. Each pair has two strings, so tune them one by one and mute the other with a finger.</p>
+    <p class="hint" id="t-hint">Tap a string to hear the note to aim for. Each pair has two strings, so tune them one by one and mute the other with a finger.</p>
     <button class="primary" id="mic">Start tuner</button>
     <div class="row between">
       <span>Reference pitch</span>
@@ -98,7 +147,9 @@
     </div>
   </section>
 </main>
+<dialog id="done" aria-labelledby="y-title"><div id="y-pick"></div><h2 id="y-title"></h2><p id="y-text"></p><button class="primary" id="y-close">Done</button></dialog>
 <nav aria-label="Sections">
+  <button data-tab="today"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 12.5l3 3 5.5-6.5"/></svg>Today</button>
   <button data-tab="tune"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 0 1 16 0M12 17l3.5-6"/></svg>Tune</button>
   <button data-tab="scales"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18M8 4v16M15 4v16"/></svg>Scales</button>
   <button data-tab="chords"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9.7 4v16M14.3 4v16M5 9.3h14M5 14.6h14"/></svg>Chords</button>

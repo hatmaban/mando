@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as P from '../js/plan.js';
+import { SCALES, PROGRESSIONS } from '../js/theory.js';
+
+const today = new Date(2026, 11, 24, 21); // a Thursday
+const back = (...offsets) => Object.fromEntries(offsets.map((n) => [P.dayKey(P.addDays(today, -n)), 10]));
+const run = (n, from = 0) => back(...Array.from({ length: n }, (_, i) => i + from));
+
+test('every session length adds up and every day has a real plan', () => {
+  for (const length of P.LENGTHS) for (let i = 0; i < 7; i++) {
+    const plan = P.dayPlan(P.addDays(today, i), 7, length);
+    assert.equal(plan.blocks.reduce((s, b) => s + b.minutes, 0), length);
+    assert.ok(SCALES[plan.scale.type] && PROGRESSIONS[plan.chords.prog] && P.TECHNIQUES[plan.technique]);
+  }
+});
+
+test('the key changes each Monday and can be overridden', () => {
+  const first = P.dayKey(today);
+  assert.equal(P.keyOfWeek(today, first), 7);
+  assert.equal(P.keyOfWeek(P.addDays(today, 3), first), 7); // Sunday
+  assert.equal(P.keyOfWeek(P.addDays(today, 4), first), 2); // next Monday
+  assert.equal(P.keyOfWeek(P.addDays(today, 49), first), 7);
+  assert.equal(P.keyOfWeek(today, first, { [P.dayKey(P.mondayOf(today))]: 9 }), 9);
+});
+
+test('weeks count correctly across a clock change', () => {
+  assert.equal(P.keyOfWeek(new Date(2027, 2, 30), '2027-03-10'), P.KEYS[3]);
+});
+
+test('streaks: today is still open, a gap ends it, a rest day saves it', () => {
+  assert.equal(P.progress({}, today).streak, 0);
+  assert.equal(P.progress(run(3), today).streak, 3);
+  assert.equal(P.progress(run(3, 1), today).streak, 3); // not practiced yet today
+  assert.equal(P.progress(run(3, 2), today).streak, 0); // missed yesterday
+  const saved = P.progress({ ...run(7, 3), ...run(2) }, today); // earned a rest day, missed one
+  assert.deepEqual([saved.streak, saved.rests, saved.rested.length], [9, 0, 1]);
+  const lost = P.progress({ ...run(7, 4), ...run(2) }, today); // missed two
+  assert.deepEqual([lost.streak, lost.best], [2, 7]);
+});
+
+test('unlocks follow total days, not streaks', () => {
+  const p = P.progress(back(0, 5, 9, 20), today);
+  assert.deepEqual(P.unlocked(p).map((u) => u.id), ['straw', 'porch', 'bandana']);
+  assert.equal(P.nextUnlock(p).id, 'slap');
+  assert.equal(P.nextUnlock({ total: 100 }), null);
+});
+
+test('a full week means Monday to Sunday', () => {
+  assert.equal(P.progress(run(7), today).fullWeek, false); // Friday to Thursday
+  assert.equal(P.progress(run(7, 4), today).fullWeek, true);
+});

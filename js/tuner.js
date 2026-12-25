@@ -5,12 +5,15 @@ import { dial } from './draw.js';
 import { $ } from './ui.js';
 
 const IN_TUNE = 4; // cents
+const NOTE_MS = 2300;
 let a4 = store.get('a4', 440);
 let mic = null;
 let request = 0;
 let recent = [];
 let lastHeard = 0;
-let deafUntil = 0; // don't let the tuner listen to its own reference tone
+let on = false;     // the player wants the tuner running, even while a note is sounding
+let relisten = 0;
+let tone = null;
 
 function showString(index) {
   [...$('strings').children].forEach((b, i) => b.classList.toggle('on', i === index));
@@ -46,12 +49,12 @@ function show(freq) {
 function listen(analyser, rate) {
   const samples = new Float32Array(analyser.fftSize);
   let lastRun = 0;
+  const mine = mic;
   const step = (now) => {
-    if (!mic) return;
+    if (mic !== mine) return;
     requestAnimationFrame(step);
     if (now - lastRun < 45) return;
     lastRun = now;
-    if (now < deafUntil) return;
     analyser.getFloatTimeDomainData(samples);
     const found = detectPitch(samples, rate);
     if (found) {
@@ -69,12 +72,20 @@ function listen(analyser, rate) {
   requestAnimationFrame(step);
 }
 
-export function stopTuner() {
+function releaseMic() {
   request++;
-  mic?.stream.getTracks().forEach((t) => t.stop());
+  mic?.stream.getTracks().forEach((t) => { t.onended = null; t.stop(); });
   mic?.source.disconnect();
   mic = null;
   recent = [];
+  lastHeard = 0;
+}
+
+export function stopTuner() {
+  on = false;
+  clearTimeout(relisten);
+  releaseMic();
+  hush();
   setSession('playback');
   keepAwake('tuner', false);
   $('mic').textContent = 'Start tuner';
@@ -82,9 +93,8 @@ export function stopTuner() {
   rest('Pluck one string at a time');
 }
 
-async function startTuner() {
+async function openMic() {
   const mine = ++request;
-  $('mic').textContent = 'Waiting for the microphone';
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('none');
     setSession('play-and-record');
@@ -93,22 +103,54 @@ async function startTuner() {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
     if (mine !== request) { stream.getTracks().forEach((t) => t.stop()); return; }
+    await audio();
     const source = ctx.createMediaStreamSource(stream);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 4096;
     source.connect(analyser);
     mic = { stream, source };
     stream.getAudioTracks()[0].onended = stopTuner;
-    $('mic').textContent = 'Stop tuner';
-    $('mic').setAttribute('aria-pressed', 'true');
-    keepAwake('tuner', true);
     listen(analyser, ctx.sampleRate);
+    return true;
   } catch (err) {
     if (mine !== request) return;
     stopTuner();
     $('t-cents').textContent = err.name === 'NotFoundError' ? 'No microphone found' : 'No microphone access';
     $('t-hint').textContent = 'Allow the microphone for this page in Safari (tap the page menu beside the address, then website settings), or tap a string above and tune by ear.';
   }
+}
+
+export async function startTuner() {
+  if (on) return;
+  on = true;
+  $('mic').textContent = 'Waiting for the microphone';
+  if (!(await openMic()) || !on) return;
+  $('mic').textContent = 'Stop tuner';
+  $('mic').setAttribute('aria-pressed', 'true');
+  keepAwake('tuner', true);
+}
+
+function hush() {
+  try { tone?.stop(); } catch { /* already finished */ }
+  tone = null;
+}
+
+// Plays a string's note. An iPhone turns sound down or off while the microphone is open,
+// so the microphone is let go for the length of the note and then opened again.
+async function hear(index) {
+  clearTimeout(relisten);
+  const micWasOpen = Boolean(mic);
+  releaseMic();
+  hush();
+  setSession('playback');
+  const ctx = await audio();
+  tone = pluck(STRINGS[index].midi, { a4, plain: true, gain: 0.95, when: ctx.currentTime + (micWasOpen ? 0.2 : 0.02) });
+  $('tuner').className = 'tuner';
+  $('t-note').textContent = STRINGS[index].name;
+  $('t-cents').textContent = on ? 'Listen, then pluck yours' : 'This is the note to match';
+  $('needle').style.transform = 'rotate(0deg)';
+  showString(index);
+  if (on) relisten = setTimeout(openMic, NOTE_MS);
 }
 
 export function initTuner() {
@@ -121,14 +163,9 @@ export function initTuner() {
   const shift = (by) => { a4 = Math.max(430, Math.min(450, a4 + by)); store.set('a4', a4); label(); };
   $('a4-down').onclick = () => shift(-1);
   $('a4-up').onclick = () => shift(1);
-  $('mic').onclick = () => (mic ? stopTuner() : startTuner());
-  $('strings').onclick = async (e) => {
+  $('mic').onclick = () => (on ? stopTuner() : startTuner());
+  $('strings').onclick = (e) => {
     const b = e.target.closest('button');
-    if (!b) return;
-    await audio();
-    deafUntil = performance.now() + 2600;
-    recent = [];
-    pluck(STRINGS[b.dataset.i].midi, { a4, pair: false, gain: 0.9 });
-    showString(Number(b.dataset.i));
+    if (b) hear(Number(b.dataset.i));
   };
 }

@@ -1,6 +1,6 @@
 # Mandolin practice
 
-A web app for practising mandolin on a phone: tuner, scales, chords, and a song player that slows files down at their original pitch.
+A web app for practicing mandolin on a phone: a guided daily session with a schedule, streaks and rewards, plus a tuner, scales, chords, and a song player that slows files down at their original pitch.
 
 - Run it: `npx http-server .` and open the address it prints. The microphone needs `localhost` or HTTPS.
 - Test it: `npm test`

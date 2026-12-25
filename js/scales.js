@@ -1,5 +1,5 @@
 import { STRINGS, SCALES, rootName, scaleTones, scaleRun, placeNote } from './theory.js';
-import { audio, pluck, click, Clock, keepAwake, store } from './audio.js';
+import { audio, pluck, prepare, click, Clock, keepAwake, store } from './audio.js';
 import { fretboard } from './draw.js';
 import { $, choose, reveal, slider } from './ui.js';
 
@@ -74,8 +74,21 @@ async function play() {
   });
   $('s-play').setAttribute('aria-pressed', 'true');
   keepAwake('scale', true);
-  await clock.start();
+  await audio();
+  prepare(run);
+  await clock?.start();
 }
+
+// Opens a particular scale, for the practice plan.
+export function setScale({ root, type, octaves = 1 }) {
+  Object.assign(state, { root, type, octaves });
+  $('s-type').value = type;
+  roots();
+  choose($('s-oct'), octaves, pickOctaves);
+  changed();
+}
+
+const pickOctaves = (v) => { state.octaves = Number(v); save(); stopScale(); };
 
 export function initScales() {
   $('s-type').innerHTML = Object.entries(SCALES).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('');
@@ -83,7 +96,7 @@ export function initScales() {
   $('s-type').onchange = (e) => { state.type = e.target.value; roots(); reveal($('s-root')); changed(); };
   roots();
   choose($('s-label'), state.label, (v) => { state.label = v; save(); draw(); });
-  choose($('s-oct'), state.octaves, (v) => { state.octaves = Number(v); save(); stopScale(); });
+  choose($('s-oct'), state.octaves, pickOctaves);
   slider($('s-bpm'), $('s-bpm-out'), state.bpm, (v) => `${v} notes a minute`, (v) => { state.bpm = v; if (clock) clock.bpm = v; save(); });
   $('s-click').checked = state.clickOnly;
   $('s-click').onchange = (e) => { state.clickOnly = e.target.checked; save(); };

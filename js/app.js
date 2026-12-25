@@ -1,32 +1,51 @@
-import { initTuner, stopTuner } from './tuner.js';
-import { initScales, stopScale } from './scales.js';
-import { initChords, stopDrill } from './chords.js';
+import { initTuner, startTuner, stopTuner } from './tuner.js';
+import { initScales, setScale, stopScale } from './scales.js';
+import { initChords, setDrill, stopDrill } from './chords.js';
 import { initSongs, stopSong } from './songs.js';
-import { store } from './audio.js';
+import { initTechnique, setTechnique, stopTechnique } from './technique.js';
+import { initToday, drawAll, finishSession } from './today.js';
+import { initSession } from './session.js';
+import { dayKey } from './plan.js';
 import { $, reveal } from './ui.js';
 
-const TABS = ['tune', 'scales', 'chords', 'songs'];
-const stops = { tune: stopTuner, scales: stopScale, chords: stopDrill, songs: stopSong };
+const SCREENS = ['today', 'tune', 'scales', 'chords', 'songs', 'technique'];
+const stops = { today: () => {}, tune: stopTuner, scales: stopScale, chords: stopDrill, songs: stopSong, technique: stopTechnique };
 let current = null;
 
-function show(tab) {
-  if (current && current !== tab) stops[current]();
-  current = tab;
-  TABS.forEach((t) => { $(t).hidden = t !== tab; });
-  document.querySelectorAll('nav button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-  store.set('tab', tab);
+function show(screen) {
+  if (current && current !== screen) stops[current]();
+  current = screen;
+  SCREENS.forEach((s) => { $(s).hidden = s !== screen; });
+  document.querySelectorAll('nav button').forEach((b) => {
+    if (b.dataset.tab === (screen === 'technique' ? 'today' : screen)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
   scrollTo(0, 0);
-  if (tab === 'scales') reveal($('s-root'));
-  if (tab === 'chords') { reveal($('c-root')); reveal($('d-root')); }
+  if (screen === 'today') drawAll();
+  if (screen === 'scales') reveal($('s-root'));
+  if (screen === 'chords') { reveal($('c-root')); reveal($('d-root')); }
+}
+
+// Opens the right screen, set up, for one part of the plan.
+function openPart({ part, setup }) {
+  if (part === 'scale') setScale(setup);
+  if (part === 'technique') setTechnique(setup);
+  show({ tune: 'tune', scale: 'scales', chords: 'chords', song: 'songs', technique: 'technique' }[part]);
+  if (part === 'chords') setDrill(setup);
+  if (part === 'tune') startTuner();
 }
 
 initTuner();
 initScales();
 initChords();
 initSongs();
+initTechnique();
+initSession({ open: openPart, finish: (result) => { show('today'); finishSession(result); } }, dayKey(new Date()));
+initToday(openPart);
+$('x-back').onclick = () => show('today');
 document.querySelector('nav').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); };
-const wanted = location.hash.slice(1) || store.get('tab', 'tune');
-show(TABS.includes(wanted) ? wanted : 'tune');
+const wanted = location.hash.slice(1);
+show(SCREENS.includes(wanted) ? wanted : 'today');
+navigator.storage?.persist?.().catch(() => {});
 
 // Works offline once installed on the Home Screen. Skipped where the host doesn't allow it.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && window === window.parent) {

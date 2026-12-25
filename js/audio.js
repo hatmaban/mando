@@ -1,6 +1,7 @@
 // Shared audio context, instrument sounds and the metronome clock.
 import { frequency } from './theory.js';
 import { pluckSamples } from './tone.js';
+import { effects } from './effects.js';
 
 let ctx = null;
 const cache = new Map();
@@ -31,14 +32,45 @@ function pluckBuffer(midi, a4, pair) {
   return cache.get(id);
 }
 
+// The chosen sound for scales and chords. Tuning notes always stay plain.
+let bus = null;
+let sound = 'natural';
+export function setSound(id) {
+  sound = id;
+  bus?.output.disconnect();
+  bus = null;
+}
+function effectBus() {
+  if (!bus) {
+    bus = (effects[sound] || effects.natural)(ctx);
+    bus.output.connect(ctx.destination);
+  }
+  return bus;
+}
+
+// Works out the notes ahead of time so the first run through is smooth.
+export function prepare(midis) {
+  for (const m of new Set(midis)) pluckBuffer(m, 440, true);
+}
+
 // Call after audio() has resolved.
-export function pluck(midi, { when = 0, gain = 0.6, a4 = 440, pair = true } = {}) {
+export function pluck(midi, { when = 0, gain = 0.6, a4 = 440, pair = true, plain = false } = {}) {
   const node = ctx.createBufferSource();
   const level = ctx.createGain();
   node.buffer = pluckBuffer(midi, a4, pair);
   level.gain.value = gain;
-  node.connect(level).connect(ctx.destination);
+  const target = plain ? null : effectBus();
+  node.connect(level).connect(target ? target.input : ctx.destination);
   node.start(when);
+  if (target?.octave) {
+    const low = ctx.createBufferSource();
+    const lowLevel = ctx.createGain();
+    low.buffer = pluckBuffer(midi - 12, a4, pair);
+    lowLevel.gain.value = gain * 0.8;
+    low.connect(lowLevel).connect(target.input);
+    low.start(when);
+    node.addEventListener('ended', () => { try { low.stop(); } catch { /* already finished */ } });
+  }
   return node;
 }
 
@@ -56,6 +88,11 @@ export function click(when, strong) {
   osc.start(when);
   osc.stop(when + 0.06);
   return osc;
+}
+
+// Three rising notes between parts of a session.
+export function chime() {
+  [79, 83, 86].forEach((m, i) => pluck(m, { when: ctx.currentTime + 0.05 + i * 0.13, gain: 0.5, plain: true }));
 }
 
 // Runs onBeat(beatIndex, audioTime) slightly early for sound, and onShow(beatIndex) on the beat for the screen.

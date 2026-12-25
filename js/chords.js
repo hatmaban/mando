@@ -1,5 +1,5 @@
 import { STRINGS, CHORDS, PROGRESSIONS, rootName, chordTones, chordName, chordVoicings } from './theory.js';
-import { audio, strum, click, Clock, keepAwake, store } from './audio.js';
+import { audio, strum, prepare, click, Clock, keepAwake, store } from './audio.js';
 import { chordDiagram } from './draw.js';
 import { $, choose, reveal, slider } from './ui.js';
 
@@ -69,7 +69,32 @@ async function play() {
   showStep(0);
   $('d-play').setAttribute('aria-pressed', 'true');
   keepAwake('drill', true);
-  await clock.start();
+  await audio();
+  prepare(list.flatMap((s) => midis(s.frets)));
+  await clock?.start();
+}
+
+function setMode(m) {
+  state.mode = m;
+  save();
+  stopDrill();
+  $('c-look').hidden = m !== 'look';
+  $('c-drill').hidden = m !== 'drill';
+  drawShapes();
+  reveal($(m === 'look' ? 'c-root' : 'd-root'));
+}
+
+function drillChanged() { save(); stopDrill(); showStep(0); }
+const pickKey = (v) => { state.drillRoot = Number(v); drillChanged(); };
+
+// Opens a particular set of chord changes, for the practice plan.
+export function setDrill({ root, prog }) {
+  Object.assign(state, { drillRoot: root, prog });
+  choose($('c-mode'), 'drill', setMode);
+  setMode('drill');
+  choose($('d-root'), root, pickKey);
+  $('d-prog').value = prog;
+  drillChanged();
 }
 
 export function initChords() {
@@ -83,24 +108,14 @@ export function initChords() {
     strum(midis(b.dataset.frets.split(',').map(Number)));
   };
 
-  const mode = (m) => {
-    state.mode = m;
-    save();
-    stopDrill();
-    $('c-look').hidden = m !== 'look';
-    $('c-drill').hidden = m !== 'drill';
-    drawShapes();
-    reveal($(m === 'look' ? 'c-root' : 'd-root'));
-  };
-  choose($('c-mode'), state.mode, mode);
-  mode(state.mode);
+  choose($('c-mode'), state.mode, setMode);
+  setMode(state.mode);
 
   $('d-root').innerHTML = Array.from({ length: 12 }, (_, pc) => `<button data-v="${pc}">${rootName(pc)}</button>`).join('');
-  const changed = () => { save(); stopDrill(); showStep(0); };
-  choose($('d-root'), state.drillRoot, (v) => { state.drillRoot = Number(v); changed(); });
+  choose($('d-root'), state.drillRoot, pickKey);
   $('d-prog').innerHTML = PROGRESSIONS.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
   $('d-prog').value = state.prog;
-  $('d-prog').onchange = (e) => { state.prog = Number(e.target.value); changed(); };
+  $('d-prog').onchange = (e) => { state.prog = Number(e.target.value); drillChanged(); };
   slider($('d-bpm'), $('d-bpm-out'), state.bpm, (v) => `${v} beats a minute`, (v) => { state.bpm = v; if (clock) clock.bpm = v; save(); });
   $('d-hear').checked = state.hear;
   $('d-hear').onchange = (e) => { state.hear = e.target.checked; save(); };
