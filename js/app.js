@@ -3,13 +3,14 @@ import { initScales, setScale, stopScale } from './scales.js';
 import { initChords, setDrill, stopDrill } from './chords.js';
 import { initSongs, stopSong } from './songs.js';
 import { initTechnique, setTechnique, stopTechnique } from './technique.js';
+import { initFingers, setExercise, stopFingers } from './fingers.js';
 import { initToday, drawAll, finishSession } from './today.js';
 import { initSession } from './session.js';
 import { dayKey } from './plan.js';
 import { $, reveal } from './ui.js';
 
-const SCREENS = ['today', 'tune', 'scales', 'chords', 'songs', 'technique'];
-const stops = { today: () => {}, tune: stopTuner, scales: stopScale, chords: stopDrill, songs: stopSong, technique: stopTechnique };
+const SCREENS = ['today', 'tune', 'fingers', 'scales', 'chords', 'songs', 'technique'];
+const stops = { today: () => {}, tune: stopTuner, fingers: stopFingers, scales: stopScale, chords: stopDrill, songs: stopSong, technique: stopTechnique };
 let current = null;
 
 function show(screen) {
@@ -29,7 +30,8 @@ function show(screen) {
 function openPart({ part, setup }) {
   if (part === 'scale') setScale(setup);
   if (part === 'technique') setTechnique(setup);
-  show({ tune: 'tune', scale: 'scales', chords: 'chords', song: 'songs', technique: 'technique' }[part]);
+  show({ tune: 'tune', fingers: 'fingers', scale: 'scales', chords: 'chords', song: 'songs', technique: 'technique' }[part]);
+  if (part === 'fingers') setExercise(setup); // after showing, so the fretboard can scroll
   if (part === 'chords') setDrill(setup);
   if (part === 'tune') startTuner();
 }
@@ -39,6 +41,7 @@ initScales();
 initChords();
 initSongs();
 initTechnique();
+initFingers();
 initSession({ open: openPart, finish: (result) => { show('today'); finishSession(result); } }, dayKey(new Date()));
 initToday(openPart);
 $('x-back').onclick = () => show('today');

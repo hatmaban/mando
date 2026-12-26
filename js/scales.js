@@ -1,6 +1,6 @@
 import { STRINGS, SCALES, rootName, scaleTones, scaleRun, placeNote } from './theory.js';
 import { audio, pluck, prepare, click, Clock, keepAwake, store } from './audio.js';
-import { fretboard } from './draw.js';
+import { fretboard, lightDot } from './draw.js';
 import { $, choose, reveal, slider } from './ui.js';
 
 const state = { root: 7, type: 'major', label: 'name', octaves: 1, bpm: 80, clickOnly: false, ...store.get('scales', {}) };
@@ -36,16 +36,7 @@ function changed() {
   draw();
 }
 
-function light(midi) {
-  $('s-board').querySelectorAll('.dot.on').forEach((d) => d.classList.remove('on'));
-  if (midi == null) return;
-  const { string, fret } = placeNote(midi);
-  const dot = $('s-board').querySelector(`[data-pos="${string}-${fret}"]`);
-  dot?.classList.add('on');
-  const box = $('s-board');
-  const x = fret === 0 ? 0 : 40 + (fret - 0.5) * 46;
-  if (x < box.scrollLeft + 24 || x > box.scrollLeft + box.clientWidth - 30) box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: 'smooth' });
-}
+const light = (midi) => lightDot($('s-board'), midi == null ? null : placeNote(midi));
 
 export function stopScale() {
   clock?.stop();

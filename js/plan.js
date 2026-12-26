@@ -5,22 +5,22 @@ export const LENGTHS = [5, 10, 15, 20, 30];
 
 // Minutes for each part of a session, by total length.
 const SPLIT = {
-  5: { tune: 1, technique: 0, scale: 1, chords: 1, song: 2 },
-  10: { tune: 1, technique: 2, scale: 2, chords: 2, song: 3 },
-  15: { tune: 1, technique: 3, scale: 3, chords: 3, song: 5 },
-  20: { tune: 1, technique: 4, scale: 4, chords: 5, song: 6 },
-  30: { tune: 1, technique: 6, scale: 7, chords: 7, song: 9 },
+  5: { tune: 1, fingers: 1, technique: 0, scale: 1, chords: 1, song: 1 },
+  10: { tune: 1, fingers: 2, technique: 1, scale: 2, chords: 2, song: 2 },
+  15: { tune: 1, fingers: 2, technique: 2, scale: 3, chords: 3, song: 4 },
+  20: { tune: 1, fingers: 3, technique: 3, scale: 4, chords: 4, song: 5 },
+  30: { tune: 1, fingers: 5, technique: 4, scale: 6, chords: 6, song: 8 },
 };
 
 // up: semitones from the key of the week to that day's scale.
 const WEEK = [
-  { scale: 'major', up: 0, prog: 0, technique: 'alternate' },
-  { scale: 'majorPent', up: 0, prog: 1, technique: 'fingers' },
-  { scale: 'minor', up: 9, prog: 2, technique: 'tremolo' },
-  { scale: 'mixolydian', up: 0, prog: 3, technique: 'crossing' },
-  { scale: 'blues', up: 0, prog: 4, technique: 'chop' },
-  { scale: 'major', up: 0, prog: 1, technique: 'slurs', octaves: 2 },
-  { scale: 'minorPent', up: 9, prog: 0, technique: 'match' },
+  { scale: 'major', up: 0, prog: 0, technique: 'alternate', fingers: 'walk' },
+  { scale: 'majorPent', up: 0, prog: 1, technique: 'roll', fingers: 'independence' },
+  { scale: 'minor', up: 9, prog: 2, technique: 'tremolo', fingers: 'row' },
+  { scale: 'mixolydian', up: 0, prog: 3, technique: 'crossing', fingers: 'little' },
+  { scale: 'blues', up: 0, prog: 4, technique: 'chop', fingers: 'shift' },
+  { scale: 'major', up: 0, prog: 1, technique: 'slurs', fingers: 'spider', octaves: 2 },
+  { scale: 'minorPent', up: 9, prog: 0, technique: 'match', fingers: 'reach' },
 ];
 
 export const TECHNIQUES = {
@@ -28,9 +28,9 @@ export const TECHNIQUES = {
     name: 'Alternate picking', bpm: 70, strokes: ['Down', 'Up', 'Down', 'Up', 'Down', 'Up', 'Down', 'Up'],
     steps: ['Pick one open string. Go down on the beat and up between beats.', 'Keep the pick strokes small and the wrist loose.', 'After a minute, move to the next string.'],
   },
-  fingers: {
-    name: 'Finger walk', bpm: 60, strokes: ['Down', 'Up', 'Down', 'Up', 'Down', 'Up', 'Down', 'Up'],
-    steps: ['On the G string, play frets 2, 3, 5 and 7 with your index, middle, ring and little fingers.', 'Come back down, then do the same on D, A and E.', 'Press just behind the fret, and only as hard as you need.'],
+  roll: {
+    name: 'Rolling picking', bpm: 60, strokes: ['D', 'A', 'E', 'D', 'A', 'E', 'D', 'A'],
+    steps: ['Hold a G chord: frets 0, 0, 2, 3.', 'Pick the D, A and E strings one at a time, over and over in threes.', 'Let the notes ring into each other, and keep every one the same volume.'],
   },
   tremolo: {
     name: 'Tremolo', bpm: 90, strokes: ['Down', 'Up', 'Down', 'Up', 'Down', 'Up', 'Down', 'Up'],
@@ -75,6 +75,7 @@ export function dayPlan(date, key, minutes = 10) {
     key,
     scale: { root: (key + w.up) % 12, type: w.scale, octaves: w.octaves || 1 },
     chords: { root: key, prog: w.prog },
+    fingers: w.fingers,
     technique: w.technique,
     blocks: Object.entries(SPLIT[minutes]).filter(([, m]) => m).map(([part, m]) => ({ part, minutes: m })),
   };

@@ -211,7 +211,7 @@ textarea { width: 100%; font: 16px/1.4 ui-monospace, monospace; color: var(--ink
 .g-parts i { height: 5px; border-radius: 3px; background: #57453a; overflow: hidden; }
 .g-parts b { display: block; height: 100%; background: var(--amber); }
 .in-session main { padding-top: 18px; }
-nav button { flex: 0 1 96px; }
+nav button { flex: 0 1 80px; }
 
 dialog { border: 0; border-radius: 26px; background: var(--raised); color: var(--ink); padding: 26px 24px 24px; width: min(340px, calc(100vw - 40px)); text-align: center; }
 dialog[open] { display: grid; gap: 14px; animation: rise .35s cubic-bezier(.2, 1.3, .4, 1); }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../js/plan.js';
+import { EXERCISES } from '../js/exercises.js';
 import { SCALES, PROGRESSIONS } from '../js/theory.js';
 
 const today = new Date(2026, 11, 24, 21); // a Thursday
@@ -11,7 +12,8 @@ test('every session length adds up and every day has a real plan', () => {
   for (const length of P.LENGTHS) for (let i = 0; i < 7; i++) {
     const plan = P.dayPlan(P.addDays(today, i), 7, length);
     assert.equal(plan.blocks.reduce((s, b) => s + b.minutes, 0), length);
-    assert.ok(SCALES[plan.scale.type] && PROGRESSIONS[plan.chords.prog] && P.TECHNIQUES[plan.technique]);
+    assert.ok(SCALES[plan.scale.type] && PROGRESSIONS[plan.chords.prog] && P.TECHNIQUES[plan.technique] && EXERCISES[plan.fingers]);
+    assert.ok(plan.blocks.some((b) => b.part === 'fingers'));
   }
 });
 
@@ -49,4 +51,21 @@ test('unlocks follow total days, not streaks', () => {
 test('a full week means Monday to Sunday', () => {
   assert.equal(P.progress(run(7), today).fullWeek, false); // Friday to Thursday
   assert.equal(P.progress(run(7, 4), today).fullWeek, true);
+});
+
+test('finger exercises are playable, and each weekday has a different one', () => {
+  for (const { notes, name } of Object.values(EXERCISES)) {
+    const finger = {};
+    for (const n of notes) {
+      assert.ok(n.string >= 0 && n.string <= 3 && n.fret >= 1 && n.fret <= 12 && n.finger >= 1 && n.finger <= 4, name);
+      const spot = `${n.string}-${n.fret}`;
+      assert.equal(finger[spot] ??= n.finger, n.finger, `${name} ${spot}`); // one label per dot
+    }
+    notes.forEach((n, i) => { // a higher finger never plays a lower fret, except when the hand moves
+      const m = notes[(i + 1) % notes.length];
+      if (name !== 'Moving up the neck' && m.finger > n.finger) assert.ok(m.fret > n.fret, name);
+    });
+  }
+  const week = Array.from({ length: 7 }, (_, i) => P.dayPlan(P.addDays(today, i), 7).fingers);
+  assert.equal(new Set(week).size, 7);
 });

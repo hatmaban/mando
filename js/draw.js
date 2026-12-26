@@ -2,10 +2,12 @@
 import { STRINGS } from './theory.js';
 
 const INLAYS = [5, 7, 10, 12, 15];
+const OPEN = 40; // space left of the nut
+const FRET = 46; // width of one fret
 
 // Player's view as in tablature: the E strings on top, the nut on the left.
 export function fretboard(dots, { frets = 15 } = {}) {
-  const w = 46, open = 40, top = 22, gap = 34;
+  const w = FRET, open = OPEN, top = 22, gap = 34;
   const width = open + frets * w + 10, height = top + 3 * gap + 46;
   const y = (s) => top + (3 - s) * gap;
   const x = (f) => (f === 0 ? open / 2 : open + (f - 0.5) * w);
@@ -31,6 +33,19 @@ export function fretboard(dots, { frets = 15 } = {}) {
       + `<circle class="hit" r="17"/><circle class="face" r="14"/><text y="4.5">${d.label}</text></g>`;
   }
   return `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="group" aria-label="Fretboard">${out}</svg>`;
+}
+
+export function scrollToFret(box, fret) {
+  box.scrollLeft = fret <= 1 ? 0 : OPEN + (fret - 1) * FRET;
+}
+
+// Lights one dot on a fretboard and keeps it in view. Pass null to clear.
+export function lightDot(box, spot) {
+  box.querySelectorAll('.dot.on').forEach((d) => d.classList.remove('on'));
+  if (!spot) return;
+  box.querySelector(`[data-pos="${spot.string}-${spot.fret}"]`)?.classList.add('on');
+  const x = spot.fret === 0 ? 0 : OPEN + (spot.fret - 0.5) * FRET;
+  if (x < box.scrollLeft + 24 || x > box.scrollLeft + box.clientWidth - 30) box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: 'smooth' });
 }
 
 export function chordDiagram(frets, labels, roots) {

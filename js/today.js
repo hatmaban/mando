@@ -1,6 +1,7 @@
 import * as P from './plan.js';
 import { SCALES, PROGRESSIONS, rootName } from './theory.js';
 import { audio, setSound, strum, store } from './audio.js';
+import { EXERCISES } from './exercises.js';
 import { mascot } from './mascot.js';
 import { startSession, resumeSession, session } from './session.js';
 import { $, choose } from './ui.js';
@@ -27,12 +28,13 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function describe(plan) {
   const about = {
     tune: ['Tune up', 'All eight strings'],
+    fingers: ['Fingers', EXERCISES[plan.fingers].name],
     technique: ['Technique', P.TECHNIQUES[plan.technique].name],
     scale: ['Scale', scaleTitle(plan.scale)],
     chords: ['Chords', `${progNames(plan.chords.prog)} in ${rootName(plan.chords.root)}`],
     song: ['Song', 'Slow down a tricky part, or play one you know'],
   };
-  return plan.blocks.map((b) => ({ ...b, name: about[b.part][0], detail: about[b.part][1], setup: { scale: plan.scale, chords: plan.chords, technique: plan.technique }[b.part] }));
+  return plan.blocks.map((b) => ({ ...b, name: about[b.part][0], detail: about[b.part][1], setup: { scale: plan.scale, chords: plan.chords, technique: plan.technique, fingers: plan.fingers }[b.part] }));
 }
 
 function boxes(from, count, p) {
@@ -72,7 +74,7 @@ function drawSchedule() {
     const d = P.addDays(monday, i);
     const plan = planFor(d);
     const k = P.dayKey(d);
-    return `<li class="${k === P.dayKey(date) ? 'today' : ''}"><b>${name}${k in days ? ' <i class="tickmark" aria-label="done"></i>' : ''}</b><span>${scaleTitle(plan.scale)}${plan.scale.octaves === 2 ? ', 2 octaves' : ''}</span><span>${progNames(plan.chords.prog)} in ${rootName(plan.chords.root)}</span><span>${P.TECHNIQUES[plan.technique].name}</span></li>`;
+    return `<li class="${k === P.dayKey(date) ? 'today' : ''}"><b>${name}${k in days ? ' <i class="tickmark" aria-label="done"></i>' : ''}</b><span>${scaleTitle(plan.scale)}${plan.scale.octaves === 2 ? ', 2 octaves' : ''}</span><span>${progNames(plan.chords.prog)} in ${rootName(plan.chords.root)}</span><span>${EXERCISES[plan.fingers].name}, ${P.TECHNIQUES[plan.technique].name.toLowerCase()}</span></li>`;
   }).join('');
 }
 
